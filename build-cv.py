@@ -1,39 +1,65 @@
 #!/usr/bin/env python3
-"""Jason Ofem — graphic CV: dark sidebar, portrait, teal accent. Selectable text."""
+"""
+Jason Ofem — CV generator.
+Single A4 page, dark sidebar, teal accent. All text selectable (ATS-safe).
+Layout flows downward and checks for overflow instead of hardcoding positions.
+Run: python3 build-cv.py
+"""
+import os
+import pymupdf
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.lib.colors import HexColor
 
+ROOT = os.path.dirname(os.path.abspath(__file__))
+FONTS = os.path.join(ROOT, ".fonts")
+OUT = os.path.join(ROOT, "work", "Jason-Ofem-CV.pdf")
+PORTRAIT = os.path.join(ROOT, ".cvassets", "portrait-source.png")
+RESUME = "/tmp/arena-coding-uploads/Jason_Ofem_Resume.pdf"
+
 for w in (400, 500, 600, 700):
-    pdfmetrics.registerFont(TTFont(f"Inter-{w}", f"/home/user/jasonofemportfolio/.fonts/Inter-{w}.ttf"))
+    pdfmetrics.registerFont(TTFont(f"Inter-{w}", os.path.join(FONTS, f"Inter-{w}.ttf")))
 F, FM, FS, FB = "Inter-400", "Inter-500", "Inter-600", "Inter-700"
 
-NAVY   = HexColor("#0E1620")
-NAVY2  = HexColor("#111C28")
-WHITE  = HexColor("#FFFFFF")
-INK    = HexColor("#101820")
-BODY   = HexColor("#2B3440")
-MUTED  = HexColor("#6B7684")
-SIDE_M = HexColor("#8C9BAB")
-TEAL   = HexColor("#12A594")
-TEAL_L = HexColor("#5CC9BB")
-HAIR   = HexColor("#DFE4EA")
-SIDE_H = HexColor("#25323F")
-CHIP   = HexColor("#C9D4DF")
+NAVY, WHITE = HexColor("#0E1620"), HexColor("#FFFFFF")
+INK, BODY, MUTED = HexColor("#101820"), HexColor("#2B3440"), HexColor("#6B7684")
+SIDE_M, TEAL, TEAL_L = HexColor("#8C9BAB"), HexColor("#12A594"), HexColor("#5CC9BB")
+HAIR, SIDE_H, CHIP = HexColor("#DFE4EA"), HexColor("#25323F"), HexColor("#C9D4DF")
+CHIPBG, FAINT = HexColor("#1B2836"), HexColor("#5F7181")
 
 W, H = A4
-SB = 196          # sidebar width
-PX = SB + 26      # content x
-PR = W - 34       # content right
+SB = 196                      # sidebar width
+PX = SB + 26                  # content left
+PR = W - 34                   # content right
 CW = PR - PX
+BOTTOM_LIMIT = 96             # content must not cross this
 
-c = canvas.Canvas("/home/user/jasonofemportfolio/work/Jason-Ofem-CV.pdf", pagesize=A4)
+
+def ensure_portrait():
+    if os.path.exists(PORTRAIT):
+        return
+    os.makedirs(os.path.dirname(PORTRAIT), exist_ok=True)
+    d = pymupdf.open(RESUME)
+    pix = pymupdf.Pixmap(d, d[0].get_images(full=True)[0][0])
+    if pix.n - pix.alpha >= 4:
+        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+    pix.save(PORTRAIT)
+
+
+c = canvas.Canvas(OUT, pagesize=A4)
 c.setTitle("Jason Ofem — Graphic & UI/UX Designer CV")
 c.setAuthor("Jason Otu Ofem")
 c.setSubject("Curriculum Vitae")
 c.setKeywords("graphic design, UI/UX, brand identity, remote designer")
+
+_warnings = []
+
+
+def check(where, y, limit=BOTTOM_LIMIT):
+    if y < limit:
+        _warnings.append(f"{where} overflows to y={y:.1f} (limit {limit})")
 
 
 def wrap(text, font, size, width):
@@ -60,61 +86,67 @@ def para(text, x, y, width, font=F, size=8.6, leading=12.2, color=BODY):
     return y
 
 
-def side_label(text, y, x=22, width=SB - 40):
-    c.setFont(FB, 6.9)
+def side_label(text, y, width=SB - 40):
+    c.setFont(FB, 7.4)
     c.setFillColor(TEAL_L)
-    c.drawString(x, y, " ".join(text.upper()))
+    c.drawString(22, y, text.upper())
     c.setStrokeColor(SIDE_H)
     c.setLineWidth(0.6)
-    c.line(x, y - 5.5, x + width, y - 5.5)
+    c.line(22, y - 5.5, 22 + width, y - 5.5)
     return y - 15
 
 
 def main_label(text, y):
-    c.setFont(FB, 7.0)
+    c.setFont(FB, 7.4)
     c.setFillColor(TEAL)
-    c.drawString(PX, y, " ".join(text.upper()))
+    c.drawString(PX, y, text.upper())
     return y
 
 
-def dot(x, y, r=1.7, color=TEAL):
-    c.setFillColor(color)
+def dot(x, y, r=2.1):
+    c.setFillColor(TEAL)
     c.circle(x, y, r, stroke=0, fill=1)
 
 
+CHIP_SIZE, CHIP_PAD, CHIP_GAP = 6.4, 5.5, 4.5
+
+
 def chip(text, x, y):
-    c.setFont(FM, 6.7)
-    wtxt = pdfmetrics.stringWidth(text, FM, 6.7)
-    w = wtxt + 12
-    c.setFillColor(HexColor("#1B2836"))
-    c.roundRect(x, y, w, 13, 3.2, stroke=0, fill=1)
+    c.setFont(FM, CHIP_SIZE)
+    w = pdfmetrics.stringWidth(text, FM, CHIP_SIZE) + CHIP_PAD * 2
+    c.setFillColor(CHIPBG)
+    c.roundRect(x, y, w, 12.5, 3.2, stroke=0, fill=1)
     c.setFillColor(CHIP)
-    c.drawString(x + 6, y + 4.0, text)
-    return x + w + 5
+    c.drawString(x + CHIP_PAD, y + 3.7, text)
+    return w
 
 
-def chip_row(items, x, y, maxw):
-    cx, cy = x, y
+def chip_row(items, x, y, maxw, label_size=CHIP_SIZE):
+    """Wrap chips within maxw. Returns y of the next free row."""
+    cx = x
     for it in items:
-        c.setFont(FM, 6.7)
-        w = pdfmetrics.stringWidth(it, FM, 6.7) + 12
-        if cx + w > x + maxw:
-            cx, cy = x, cy - 17
-        cx = chip(it, cx, cy)
-    return cy - 17
+        c.setFont(FM, label_size)
+        w = pdfmetrics.stringWidth(it, FM, label_size) + CHIP_PAD * 2
+        if cx + w > x + maxw and cx > x:
+            cx = x
+            y -= 16.5
+        chip(it, cx, y)
+        cx += w + CHIP_GAP
+    return y - 16.5
 
 
-# ================= SIDEBAR =================
+# ---------------------------------------------------------------- portrait
+ensure_portrait()
+
 c.setFillColor(NAVY)
 c.rect(0, 0, SB, H, stroke=0, fill=1)
 
-# portrait
 cx0, cy0, D = SB / 2, H - 116, 108
 c.saveState()
 p = c.beginPath()
 p.circle(cx0, cy0, D / 2)
 c.clipPath(p, stroke=0, fill=0)
-c.drawImage(".cvassets/portrait-source.png", cx0 - D / 2, cy0 - D / 2, D, D, mask=None)
+c.drawImage(PORTRAIT, cx0 - D / 2, cy0 - D / 2, D, D, mask=None)
 c.restoreState()
 c.setStrokeColor(TEAL)
 c.setLineWidth(1.4)
@@ -122,8 +154,7 @@ c.circle(cx0, cy0, D / 2 + 3.5, stroke=1, fill=0)
 
 c.setFont(FB, 15.5)
 c.setFillColor(WHITE)
-nm = "Jason Ofem"
-c.drawString(cx0 - pdfmetrics.stringWidth(nm, FB, 15.5) / 2, H - 190, nm)
+c.drawString(cx0 - pdfmetrics.stringWidth("Jason Ofem", FB, 15.5) / 2, H - 190, "Jason Ofem")
 
 c.setFont(FM, 7.0)
 c.setFillColor(SIDE_M)
@@ -132,24 +163,22 @@ c.drawString(cx0 - pdfmetrics.stringWidth(sub, FM, 7.0) / 2, H - 204, sub)
 
 c.setFont(F, 6.8)
 c.setFillColor(HexColor("#63727F"))
-legal = "Jason Otu Ofem"
-c.drawString(cx0 - pdfmetrics.stringWidth(legal, F, 6.8) / 2, H - 215, legal)
+c.drawString(cx0 - pdfmetrics.stringWidth("Jason Otu Ofem", F, 6.8) / 2, H - 215, "Jason Otu Ofem")
 
-# availability pill
-py = H - 238
-pill_w = 132
+py, pw = H - 238, 132
 c.setFillColor(HexColor("#122A2C"))
 c.setStrokeColor(HexColor("#1E4A48"))
 c.setLineWidth(0.7)
-c.roundRect(cx0 - pill_w / 2, py, pill_w, 19, 9.5, stroke=1, fill=1)
-dot(cx0 - pill_w / 2 + 15, py + 9.5, 2.4, HexColor("#2DC7A8"))
+c.roundRect(cx0 - pw / 2, py, pw, 19, 9.5, stroke=1, fill=1)
+c.setFillColor(HexColor("#2DC7A8"))
+c.circle(cx0 - pw / 2 + 15, py + 9.5, 2.4, stroke=0, fill=1)
 c.setFont(FM, 6.7)
 c.setFillColor(HexColor("#7FD9C8"))
-c.drawString(cx0 - pill_w / 2 + 24, py + 6.6, "OPEN TO REMOTE WORK")
+c.drawString(cx0 - pw / 2 + 24, py + 6.6, "OPEN TO REMOTE WORK")
 
 y = H - 268
 
-# contact
+# ---------------------------------------------------------------- sidebar
 y = side_label("Contact", y)
 for lab, val in [
     ("EMAIL", "jasonofem79@gmail.com"),
@@ -158,84 +187,70 @@ for lab, val in [
     ("PORTFOLIO", "jasonofemportfolio.vercel.app"),
 ]:
     c.setFont(FM, 6.3)
-    c.setFillColor(HexColor("#5F7181"))
+    c.setFillColor(FAINT)
     c.drawString(22, y, " ".join(lab))
     y -= 9.4
-    c.setFont(F, 7.5)
-    c.setFillColor(HexColor("#C4D0DB"))
-    for line in wrap(val, F, 7.5, SB - 40):
-        c.drawString(22, y, line)
-        y -= 9.8
+    y = para(val, 22, y, SB - 40, size=7.5, leading=9.8, color=HexColor("#C4D0DB"))
     y -= 6.5
 
 y -= 6
-# toolkit
 y = side_label("Toolkit", y)
 for lab, items in [
     ("DESIGN", ["Figma", "Photoshop", "Illustrator"]),
-    ("BUILD", ["Tailwind", "Next.js", "HTML / CSS"]),
+    ("BUILD", ["Tailwind", "Next.js", "HTML/CSS"]),
     ("WORKFLOW", ["Notion", "Slack", "CapCut"]),
 ]:
     c.setFont(FM, 6.3)
-    c.setFillColor(HexColor("#5F7181"))
+    c.setFillColor(FAINT)
     c.drawString(22, y, " ".join(lab))
-    y -= 12.5
-    y = chip_row(items, 22, y, SB - 40)
-    y -= 3
+    y -= 13
+    y = chip_row(items, 22, y, SB - 38)
+    y -= 9
 
-y -= 8
-# strengths
+y -= 6
 y = side_label("Strengths", y)
-y = chip_row(["UX research", "Prototyping", "Design systems",
-              "Brand identity", "CRO", "Video"], 22, y, SB - 40)
+y = chip_row(["UX research", "Prototyping", "Design systems", "Brand identity", "CRO"],
+             22, y, SB - 38)
+check("sidebar", y)
 
-y -= 8
-y = side_label("Languages", y)
-c.setFont(FM, 7.6)
-c.setFillColor(HexColor("#D7E0E8"))
-c.drawString(22, y, "English — fluent")
-c.setFont(F, 7.0)
-c.setFillColor(HexColor("#7C8B9A"))
-c.drawString(22, y - 10.5, "Written & spoken, client-facing")
-
-# education pinned near bottom
-ey = 100
-ey = side_label("Education", ey)
+# education anchored, guaranteed clear of the strengths block
+ey = min(140, y - 26)
+side_label("Education", ey)
 c.setFont(F, 6.8)
-c.setFillColor(HexColor("#5F7181"))
-c.drawString(22, ey, "2020 · Lagos, Nigeria")
+c.setFillColor(FAINT)
+c.drawString(22, ey - 15, "2020 · Lagos, Nigeria")
 c.setFont(FM, 7.5)
 c.setFillColor(HexColor("#C4D0DB"))
-c.drawString(22, ey - 11, "Iganmu Senior High School")
+c.drawString(22, ey - 26, "Iganmu Senior High School")
 c.setFont(F, 7.0)
 c.setFillColor(HexColor("#7C8B9A"))
-c.drawString(22, ey - 21, "NECO · Senior Secondary Certificate")
+c.drawString(22, ey - 36, "NECO · Senior Secondary Certificate")
 
-# ================= MAIN =================
+# ---------------------------------------------------------------- main
 y = H - 52
-
 main_label("Profile", y)
-y -= 14
-c.setFont(FB, 15.5)
+y -= 32
+
+c.setFont(FB, 15.2)
 c.setFillColor(INK)
-c.drawString(PX, y, "I design brand and product experiences")
+c.drawString(PX, y, "I design brand and product")
+c.drawString(PX, y - 18.5, "experiences ")
 c.setFillColor(TEAL)
-c.drawString(PX + pdfmetrics.stringWidth("I design brand and product ", FB, 15.5), y,
-             "that convert.")
-y -= 21
+c.drawString(PX + pdfmetrics.stringWidth("experiences ", FB, 15.2), y - 18.5, "that convert.")
+
 y = para(
     "Multidisciplinary graphic and UI/UX designer with five years across brand identity, "
     "campaign creative and digital product design. I move comfortably between day-to-day "
     "marketing creative and end-to-end interface work — from first wireframe to a shipped, "
     "polished page — and bring a commercial, detail-led approach to every brief.",
-    PX, y, CW, size=8.5, leading=12.3,
+    PX, y - 38, CW, size=8.5, leading=12.3,
 )
 
-# stats
-y -= 12
-stats = [("5+", "YEARS DESIGNING"), ("100+", "DESIGNS DELIVERED"), ("6", "BRANDS SERVED")]
+y -= 14
 sw = (CW - 2 * 8) / 3
-for i, (num, lab) in enumerate(stats):
+for i, (num, lab) in enumerate([("5+", "YEARS DESIGNING"),
+                                ("100+", "DESIGNS DELIVERED"),
+                                ("6", "BRANDS SERVED")]):
     sx = PX + i * (sw + 8)
     c.setFillColor(HexColor("#F3F5F7"))
     c.roundRect(sx, y - 34, sw, 34, 5, stroke=0, fill=1)
@@ -245,13 +260,12 @@ for i, (num, lab) in enumerate(stats):
     c.setFont(FM, 5.9)
     c.setFillColor(MUTED)
     c.drawString(sx + 9, y - 28, " ".join(lab))
-y -= 50
+y -= 54
 
-# experience
 main_label("Experience", y)
-y -= 16
+y -= 17
 
-jobs = [
+JOBS = [
     ("Graphic Designer & Social Media Designer", "Store234  ·  Remote", "PRESENT", [
         "Design product flyers, promo posts and monthly campaign creative for an online grocery marketplace.",
         "Own the brand\u2019s Instagram design output, holding a consistent visual identity across every campaign.",
@@ -278,38 +292,59 @@ jobs = [
     ]),
 ]
 
-for i, (title, org, date, bl) in enumerate(jobs):
-    dot(PX + 2.2, y + 2.4, 2.1)
+for i, (title, org, date, bls) in enumerate(JOBS):
+    dot(PX + 2.2, y + 2.4)
+
     c.setFont(FB, 9.6)
     c.setFillColor(INK)
-    c.drawString(PX + 12, y, title)
+    # keep the title clear of the right-aligned date
+    date_txt = date
+    c.setFont(FM, 6.2)
+    dw = pdfmetrics.stringWidth(date_txt, FM, 6.2)
+    max_title_w = CW - dw - 60
+    title_lines = wrap(title, FB, 9.6, max_title_w)
+    c.setFont(FB, 9.6)
+    c.setFillColor(INK)
+    for line in title_lines:
+        c.drawString(PX + 12, y, line)
+        y -= 11.5
     c.setFont(FM, 6.2)
     c.setFillColor(TEAL)
-    c.drawString(PR - pdfmetrics.stringWidth(" ".join(date), FM, 6.2), y + 0.6, " ".join(date))
+    c.drawString(PR - dw, y + 11.5 + 0.6, date_txt)
 
     c.setFont(F, 8.0)
     c.setFillColor(MUTED)
-    c.drawString(PX + 12, y - 11, org)
+    c.drawString(PX + 12, y, org)
+    y -= 11.5
 
-    yy = y - 23
-    for b in bl:
+    for b in bls:
         c.setStrokeColor(HexColor("#C7CFD8"))
         c.setLineWidth(0.7)
-        c.line(PX + 9, yy + 2.6, PX + 15, yy + 2.6)
-        yy = para(b, PX + 20, yy, CW - 20, size=8.0, leading=11.4)
-    y = yy - 10
+        c.line(PX + 9, y + 2.6, PX + 15, y + 2.6)
+        y = para(b, PX + 20, y, CW - 20, size=8.0, leading=11.4)
+    y -= 11
 
-# portfolio strip
-y -= 2
+check("experience", y)
+
+# ---------------------------------------------------------------- footer
+fy = max(y - 6, 74)
+if fy < 74:
+    _warnings.append("footer pushed to minimum")
+
+lbl = "SELECTED WORK"
 c.setStrokeColor(HAIR)
 c.setLineWidth(0.7)
-c.line(PX, y + 4, PR, y + 4)
-c.setFont(FB, 6.9)
+c.line(PX, fy + 18, PR, fy + 18)
+c.setFont(FB, 6.8)
 c.setFillColor(TEAL)
-c.drawString(PX, y - 9, " ".join("SELECTED WORK"))
-c.setFont(F, 7.8)
+c.drawString(PX, fy + 6, lbl)
+off = pdfmetrics.stringWidth(lbl, FB, 6.8) + 11
+c.setFont(F, 7.6)
 c.setFillColor(MUTED)
-c.drawString(PX + 74, y - 9, "Brand identity, campaign creative and UI/UX — jasonofemportfolio.vercel.app")
+c.drawString(PX + off, fy + 6, "Brand identity, campaign creative and UI/UX design.")
 
 c.save()
-print("written")
+
+for w in _warnings:
+    print("  ! " + w)
+print(f"written -> {OUT}  (content bottom y={y:.1f})")
