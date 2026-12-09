@@ -13,6 +13,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+  @property --mx{syntax:'<percentage>';inherits:false;initial-value:20%}
+  @property --my{syntax:'<percentage>';inherits:false;initial-value:20%}
   :root{
     --bg:#0B0C10;
     --bg-alt:#0F1117;
@@ -57,8 +59,8 @@
   }
   header.scrolled{border-bottom-color:var(--line);box-shadow:0 4px 20px rgba(17,24,39,.05)}
   .nav{display:flex;align-items:center;justify-content:space-between;height:68px}
-  .logo{font-family:'Plus Jakarta Sans',sans-serif;font-weight:800;font-size:1.25rem;letter-spacing:-.03em;display:flex;align-items:center;gap:10px}
-  .logo-mark{width:34px;height:34px;border-radius:10px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:1rem;font-weight:800}
+  .logo{display:flex;align-items:center;gap:10px}
+  .logo-img{height:22px;width:auto;display:block}
   .nav-links{display:flex;align-items:center;gap:30px;list-style:none}
   .nav-links a{font-size:.92rem;font-weight:500;color:var(--ink-soft);transition:color .2s}
   .nav-links a:hover,.nav-links a.active{color:var(--accent)}
@@ -86,11 +88,37 @@
   .hero{position:relative;overflow:hidden;padding:84px 0 72px}
   .hero::before{
     content:"";position:absolute;inset:0;
-    background-image:radial-gradient(circle,#E5E7EB 1px,transparent 1px);
+    background-image:radial-gradient(circle,rgba(190,196,220,.55) 1.4px,transparent 1.6px);
     background-size:26px 26px;
     mask-image:linear-gradient(to bottom,black 0%,transparent 85%);
     -webkit-mask-image:linear-gradient(to bottom,black 0%,transparent 85%);
     pointer-events:none;
+    animation:dotPulse 4.2s ease-in-out infinite;
+  }
+  @keyframes dotPulse{
+    0%,100%{opacity:.55}
+    50%{opacity:1}
+  }
+  .hero::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:radial-gradient(circle,rgba(129,140,248,.95) 1.8px,transparent 2px);
+    background-size:26px 26px;
+    -webkit-mask-image:
+      radial-gradient(220px 220px at var(--mx,20%) var(--my,20%),#000 0%,transparent 70%),
+      linear-gradient(to bottom,#000 0%,transparent 85%);
+    -webkit-mask-composite:source-in;
+    mask-image:
+      radial-gradient(220px 220px at var(--mx,20%) var(--my,20%),#000 0%,transparent 70%),
+      linear-gradient(to bottom,#000 0%,transparent 85%);
+    mask-composite:intersect;
+    animation:dotSweep 9s linear infinite;
+  }
+  @keyframes dotSweep{
+    0%{--mx:8%;--my:12%}
+    25%{--mx:85%;--my:22%}
+    50%{--mx:60%;--my:75%}
+    75%{--mx:15%;--my:60%}
+    100%{--mx:8%;--my:12%}
   }
   .hero-grid{position:relative;display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
   .badge{
@@ -116,8 +144,8 @@
   .hero-card img{width:100%;height:100%;object-fit:cover;object-position:top center}
   .hero-card .caption{
     position:absolute;left:16px;right:16px;bottom:16px;
-    background:rgba(255,255,255,.92);backdrop-filter:blur(8px);
-    border:1px solid var(--line);border-radius:14px;padding:14px 18px;
+    background:rgba(11,12,16,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 18px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
   }
   .hero-card .caption b{font-family:'Plus Jakarta Sans',sans-serif;font-size:.95rem;display:block}
@@ -367,7 +395,7 @@
 <!-- ================= HEADER ================= -->
 <header id="header">
   <div class="wrap nav">
-    <a href="#top" class="logo"><span class="logo-mark">J</span>Jason Ofem</a>
+    <a href="#top" class="logo"><img class="logo-img" src="work/logo-jason-word.png" alt="Jason Ofem — Designing Firm"></a>
     <ul class="nav-links" id="navLinks">
       <li><a href="#work">Work</a></li>
       <li><a href="#services">Services &amp; Pricing</a></li>
@@ -823,7 +851,8 @@ const graphics = [
   { src:"work/graphics/ted-democracy-day.jpg",          title:"Happy Democracy Day",                    desc:"Awareness creative for The Evolving Digitals — national day campaign.", tags:["The Evolving Digitals","Awareness","Campaign"] },
   { src:"work/graphics/ted-happy-birthday.jpg",         title:"Happy Birthday — Team Celebration",      desc:"Team birthday celebration design for The Evolving Digitals.", tags:["The Evolving Digitals","Celebration","Social"] },
   { src:"work/graphics/ted-welcome-july.jpg",           title:"Welcome to July",                        desc:"New-month creative for The Evolving Digitals — brand growth messaging.", tags:["The Evolving Digitals","New Month","Marketing"] },
-  { src:"work/graphics/ted-soar.jpg",                   title:"Watch Your Business Soar",               desc:"Motivational campaign creative for The Evolving Digitals' social media management.", tags:["The Evolving Digitals","Campaign","Marketing"] }
+  { src:"work/graphics/ted-soar.jpg",                   title:"Watch Your Business Soar",               desc:"Motivational campaign creative for The Evolving Digitals' social media management.", tags:["The Evolving Digitals","Campaign","Marketing"] },
+  { src:"work/graphics/pwan-crestwood-price-alert.jpg", title:"Crestwood Manor — Price Alert",          desc:"Real-estate campaign flyer for PWAN Heritage — price-increase alert for Crestwood Manor, Ibusa.", tags:["PWAN Heritage","Real Estate","Flyer"] }
 ];
 
 const uiux = [
